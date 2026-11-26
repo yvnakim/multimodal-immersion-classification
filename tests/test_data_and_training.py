@@ -148,3 +148,69 @@ def test_class_relative_split_does_not_require_both_classes(tmp_path):
     selected = BiosignalDataset(tmp_path, "train", splits, verbose=False)
     assert len(selected) == 3
     assert all(item[3] == 0 for item in selected.index)
+
+
+def test_parse_modalities_normalizes_order_and_rejects_bad_input():
+    from model import parse_modalities
+
+    assert parse_modalities("PPG, eeg") == ("eeg", "ppg")
+    assert parse_modalities(["gsr"]) == ("gsr",)
+    for bad in ["", "eeg,eeg", "eeg,ecg"]:
+        with pytest.raises(ValueError):
+            parse_modalities(bad)
+
+
+@pytest.mark.parametrize("modalities", [("eeg",), ("gsr",), ("eeg", "ppg")])
+def test_modality_subset_builds_only_selected_encoders(modalities):
+    model = FusionModel(dropout=0, modalities=modalities).eval()
+    logits, attention = model(torch.zeros(2, 4, 64), torch.zeros(2, 64), torch.zeros(2, 64))
+    assert logits.shape == (2, 1)
+    assert attention.shape == (2, len(modalities), 1)
+    assert torch.allclose(attention.sum(dim=1), torch.ones(2, 1))
+    for name in ["eeg", "gsr", "ppg"]:
+        encoder = getattr(model, f"{name}_encoder")
+        assert (encoder is not None) == (name in modalities)
+        assert any(key.startswith(f"{name}_encoder.") for key in model.state_dict()) == (name in modalities)
+
+
+def test_default_model_keeps_original_parameter_names():
+    model = FusionModel(dropout=0)
+    model(torch.zeros(2, 4, 64), torch.zeros(2, 64), torch.zeros(2, 64))
+    prefixes = {key.split(".")[0] for key in model.state_dict()}
+    assert prefixes == {"eeg_encoder", "gsr_encoder", "ppg_encoder", "fusion", "classifier"}
+
+
+def test_single_modality_training_records_selection(tmp_path):
+    torch.set_num_threads(1)
+    splits = fixture_data(tmp_path)
+    output = tmp_path / "out"
+    main(["--data-dir", str(tmp_path), "--split-dir", str(splits), "--split-kind", "subject",
+          "--output-dir", str(output), "--epochs", "1", "--batch-size", "2", "--modalities", "eeg"])
+    metrics = json.loads((output / "metrics.json").read_text())
+    assert metrics["modalities"] == ["eeg"]
+    assert metrics["participant_disjoint_checked"] is True
+
+
+def test_unknown_modality_is_rejected_before_data_loading(tmp_path):
+    with pytest.raises(ValueError, match="Unknown modalities"):
+        main(["--modalities", "eeg,ecg", "--output-dir", str(tmp_path / "unused")])
+
+
+def test_file_split_warns_about_participant_overlap(tmp_path):
+    torch.set_num_threads(1)
+    splits = fixture_data(tmp_path)
+    for name, subject in [("train", "S01"), ("val", "S010"), ("test", "S02")]:
+        (splits / f"{name}.txt").write_text(f"{subject}_session.npy\n")
+    output = tmp_path / "out"
+    with pytest.warns(UserWarning, match="participant"):
+        main(["--data-dir", str(tmp_path), "--split-dir", str(splits), "--split-kind", "file",
+              "--output-dir", str(output), "--epochs", "1", "--batch-size", "2"])
+    assert json.loads((output / "metrics.json").read_text())["participant_disjoint_checked"] is False
+
+
+def test_subject_split_does_not_warn(tmp_path, recwarn):
+    torch.set_num_threads(1)
+    splits = fixture_data(tmp_path)
+    main(["--data-dir", str(tmp_path), "--split-dir", str(splits), "--split-kind", "subject",
+          "--output-dir", str(tmp_path / "out"), "--epochs", "1", "--batch-size", "2"])
+    assert not [w for w in recwarn if "participant" in str(w.message)]

@@ -100,15 +100,44 @@ class ModalityAttention(nn.Module):
         return fused, weights
 
 
-class FusionModel(nn.Module):
-    """Multimodal binary classifier using EEG, GSR, and PPG inputs."""
+MODALITIES = ("eeg", "gsr", "ppg")
 
-    def __init__(self, feature_dim: int = 128, dropout: float = 0.5) -> None:
+
+def parse_modalities(value) -> tuple[str, ...]:
+    """Normalize a modality selection such as "eeg,gsr" into canonical order."""
+    items = value.split(",") if isinstance(value, str) else list(value)
+    names = [item.strip().lower() for item in items if item.strip()]
+    unknown = sorted(set(names) - set(MODALITIES))
+    if unknown:
+        raise ValueError(f"Unknown modalities {unknown}; choose from {list(MODALITIES)}.")
+    if not names:
+        raise ValueError("Select at least one modality.")
+    if len(names) != len(set(names)):
+        raise ValueError("Each modality may be selected only once.")
+    return tuple(name for name in MODALITIES if name in names)
+
+
+class FusionModel(nn.Module):
+    """Binary immersion classifier over a chosen subset of EEG, GSR, and PPG.
+
+    All three modalities are used by default. Passing a subset builds encoders
+    only for those inputs, so single- and two-modality ablations train the
+    same architecture without the unused branches. Parameter names match the
+    original three-modality model, so existing checkpoints still load.
+    """
+
+    def __init__(
+        self,
+        feature_dim: int = 128,
+        dropout: float = 0.5,
+        modalities=MODALITIES,
+    ) -> None:
         super().__init__()
 
-        self.eeg_encoder = EEGNetEncoder(feature_dim=feature_dim, dropout=dropout)
-        self.gsr_encoder = Conv1DEncoder(feature_dim=feature_dim, dropout=dropout)
-        self.ppg_encoder = Conv1DEncoder(feature_dim=feature_dim, dropout=dropout)
+        self.modalities = parse_modalities(modalities)
+        self.eeg_encoder = EEGNetEncoder(feature_dim=feature_dim, dropout=dropout) if "eeg" in self.modalities else None
+        self.gsr_encoder = Conv1DEncoder(feature_dim=feature_dim, dropout=dropout) if "gsr" in self.modalities else None
+        self.ppg_encoder = Conv1DEncoder(feature_dim=feature_dim, dropout=dropout) if "ppg" in self.modalities else None
         self.fusion = ModalityAttention(feature_dim=feature_dim)
 
         self.classifier = nn.Sequential(
@@ -124,11 +153,11 @@ class FusionModel(nn.Module):
         gsr: torch.Tensor,
         ppg: torch.Tensor,
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        eeg_feature = self.eeg_encoder(eeg)
-        gsr_feature = self.gsr_encoder(gsr)
-        ppg_feature = self.ppg_encoder(ppg)
+        inputs = {"eeg": eeg, "gsr": gsr, "ppg": ppg}
+        encoders = {"eeg": self.eeg_encoder, "gsr": self.gsr_encoder, "ppg": self.ppg_encoder}
 
-        features = torch.stack([eeg_feature, gsr_feature, ppg_feature], dim=1)
+        # Attention weights follow the order of self.modalities.
+        features = torch.stack([encoders[name](inputs[name]) for name in self.modalities], dim=1)
         fused_feature, attention_weights = self.fusion(features)
         logits = self.classifier(fused_feature)
 

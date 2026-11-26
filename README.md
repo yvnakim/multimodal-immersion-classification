@@ -118,16 +118,32 @@ python train.py \
 
 CUDA is used when available; otherwise the script runs on CPU. Arrays are memory-mapped by default; only the requested window is copied into a tensor.
 
+With the default `--split-kind file`, participant overlap is not checked and the script prints a warning. Add `--split-kind subject` (or `--check-subjects`) for unseen-participant evaluation.
+
+### Modality ablation
+
+Use `--modalities` to train on a subset of the inputs. Only the selected encoders are built, and the attention fusion runs over the remaining modalities.
+
+```bash
+# Example: participant-disjoint runs for each input set
+for m in eeg gsr ppg eeg,gsr eeg,ppg gsr,ppg eeg,gsr,ppg; do
+  python train.py --data-dir ./data/DATA_SLICED --split-dir ./data/subject_splits \
+    --split-kind subject --modalities "$m" --output-dir "./outputs/ablation_${m//,/+}"
+done
+```
+
+The default is all three modalities, and checkpoints from earlier versions still load.
+
 ### Outputs
 
 - `outputs/best_model.pt`: checkpoint selected by validation loss.
 - `outputs/learning_curves.png`: training and validation curves.
-- `outputs/metrics.json`: run arguments, split sizes, learning history, and test metrics.
+- `outputs/metrics.json`: run arguments, selected modalities, whether participant overlap was checked, split sizes, learning history, and test metrics.
 - Terminal: test accuracy, confusion matrix, and per-class metrics.
 
 For notebook exploration, install Jupyter separately and open `train.ipynb`. To run the tests, install `pytest` and run `python -m pytest`.
 
-[GitHub Actions](https://github.com/yunakinn/multimodal-immersion-classification/actions/workflows/tests.yml) runs the existing tests on CPU for every push and pull request. Tests cover data loading, split isolation, model shapes, and a tiny training run using temporary test fixtures; they do not reproduce the reported research scores.
+[GitHub Actions](https://github.com/yunakinn/multimodal-immersion-classification/actions/workflows/tests.yml) runs the existing tests on CPU for every push and pull request. Tests cover data loading, split isolation, model shapes, modality subsets, and a tiny training run using temporary test fixtures; they do not reproduce the reported research scores.
 
 ## Repository Guide
 
@@ -140,6 +156,6 @@ For notebook exploration, install Jupyter separately and open `train.ipynb`. To 
 
 ## Limitations
 
-Single-modality comparisons and evaluation on unseen participants are not reported.
+Single-modality comparisons and evaluation on unseen participants are not reported yet. The code supports both (`--modalities` and `--split-kind subject`), but they have not been run on the original data.
 
 

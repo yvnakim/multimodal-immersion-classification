@@ -4,6 +4,7 @@ import argparse
 import json
 import math
 import random
+import warnings
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -15,7 +16,7 @@ from sklearn.metrics import accuracy_score, classification_report, confusion_mat
 from torch.utils.data import DataLoader
 
 from dataset import BiosignalDataset, validate_split_isolation
-from model import FusionModel
+from model import MODALITIES, FusionModel, parse_modalities
 
 
 def set_seed(seed: int) -> None:
@@ -187,6 +188,11 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--split-kind", choices=["file", "subject"], default="file")
     parser.add_argument("--subject-pattern", default=r"^(?P<subject>[^_-]+)[_-]")
     parser.add_argument("--check-subjects", action="store_true", help="Require participant-disjoint splits using subject-pattern.")
+    parser.add_argument(
+        "--modalities",
+        default=",".join(MODALITIES),
+        help="Comma-separated inputs to use, e.g. eeg or eeg,gsr. Default: all three.",
+    )
     return parser.parse_args(argv)
 
 
@@ -194,6 +200,7 @@ def main(argv=None) -> None:
     args = parse_args(argv)
     if args.epochs < 1 or args.batch_size < 1 or args.test_batch_size < 1 or args.patience < 1 or not math.isfinite(args.lr) or args.lr <= 0:
         raise ValueError("Epochs, batch sizes, patience, and learning rate must be positive.")
+    modalities = parse_modalities(args.modalities)
     set_seed(args.seed)
 
     device = get_device()
@@ -207,7 +214,16 @@ def main(argv=None) -> None:
     val_dataset = BiosignalDataset(args.data_dir, split="val", split_path=args.split_dir, split_kind=args.split_kind, subject_pattern=args.subject_pattern)
     test_dataset = BiosignalDataset(args.data_dir, split="test", split_path=args.split_dir, split_kind=args.split_kind, subject_pattern=args.subject_pattern)
 
-    validate_split_isolation([train_dataset, val_dataset, test_dataset], check_subjects=args.check_subjects or args.split_kind == "subject")
+    check_subjects = args.check_subjects or args.split_kind == "subject"
+    validate_split_isolation([train_dataset, val_dataset, test_dataset], check_subjects=check_subjects)
+    if not check_subjects:
+        warnings.warn(
+            "File-level splits do not check participant overlap, so windows from the same "
+            "participant may appear in train and test. For unseen-participant evaluation, "
+            "use --split-kind subject or --check-subjects.",
+            UserWarning,
+            stacklevel=2,
+        )
 
     train_loader = make_loader(train_dataset, args.batch_size, shuffle=True, device=device)
     val_loader = make_loader(val_dataset, args.batch_size, shuffle=False, device=device)
@@ -215,8 +231,9 @@ def main(argv=None) -> None:
 
     print(f"Device: {device}")
     print(f"Train: {len(train_dataset)} | Val: {len(val_dataset)} | Test: {len(test_dataset)}")
+    print(f"Modalities: {', '.join(modalities)}")
 
-    model = FusionModel().to(device)
+    model = FusionModel(modalities=modalities).to(device)
     criterion = nn.BCEWithLogitsLoss()
     optimizer = optim.Adam(model.parameters(), lr=args.lr)
 
@@ -272,6 +289,8 @@ def main(argv=None) -> None:
 
     (output_dir / "metrics.json").write_text(json.dumps({
         "config": vars(args),
+        "modalities": list(modalities),
+        "participant_disjoint_checked": check_subjects,
         "split_sizes": {"train": len(train_dataset), "val": len(val_dataset), "test": len(test_dataset)},
         "test_accuracy": float(accuracy_score(y_true, y_pred)),
         "classification_report": classification_report(y_true, y_pred, labels=[0, 1], output_dict=True, zero_division=0),
