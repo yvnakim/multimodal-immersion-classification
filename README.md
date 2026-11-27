@@ -1,5 +1,7 @@
 # Multimodal Immersion Classification
 
+[![Tests](https://github.com/yunakinn/multimodal-immersion-classification/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/yunakinn/multimodal-immersion-classification/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **Learning immersion states from EEG, GSR, and PPG**
 
 Biosignal analysis · Modality attention · PyTorch
