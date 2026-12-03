@@ -1,6 +1,6 @@
 # Multimodal Immersion Classification
 
-[![Tests](https://github.com/yunakinn/multimodal-immersion-classification/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/yunakinn/multimodal-immersion-classification/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Tests](https://github.com/yvnakim/multimodal-immersion-classification/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/yvnakim/multimodal-immersion-classification/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **Learning immersion states from EEG, GSR, and PPG**
 
@@ -99,7 +99,7 @@ Use explicit, non-overlapping split lists. File overlap is rejected before train
 Use Python 3.10 or later.
 
 ```bash
-git clone https://github.com/yunakinn/multimodal-immersion-classification.git
+git clone https://github.com/yvnakim/multimodal-immersion-classification.git
 cd multimodal-immersion-classification
 python -m venv .venv
 source .venv/bin/activate
@@ -145,7 +145,7 @@ The default is all three modalities, and checkpoints from earlier versions still
 
 For notebook exploration, install Jupyter separately and open `train.ipynb`. To run the tests, install `pytest` and run `python -m pytest`.
 
-[GitHub Actions](https://github.com/yunakinn/multimodal-immersion-classification/actions/workflows/tests.yml) runs the existing tests on CPU for every push and pull request. Tests cover data loading, split isolation, model shapes, modality subsets, and a tiny training run using temporary test fixtures; they do not reproduce the reported research scores.
+[GitHub Actions](https://github.com/yvnakim/multimodal-immersion-classification/actions/workflows/tests.yml) runs the existing tests on CPU for every push and pull request. Tests cover data loading, split isolation, model shapes, modality subsets, and a tiny training run using temporary test fixtures; they do not reproduce the reported research scores.
 
 ## Repository Guide
 
