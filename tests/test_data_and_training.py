@@ -150,6 +150,15 @@ def test_class_relative_split_does_not_require_both_classes(tmp_path):
     assert all(item[3] == 0 for item in selected.index)
 
 
+def test_json_split_without_requested_key_names_the_split(tmp_path):
+    fixture_data(tmp_path)
+    split = tmp_path / "splits.json"
+    split.write_text(json.dumps({"train": ["S01"], "test": ["S02"]}))
+    assert len(BiosignalDataset(tmp_path, "train", split, split_kind="subject", verbose=False)) == 6
+    with pytest.raises(ValueError, match=r"no 'val' key; found keys \['test', 'train'\]"):
+        BiosignalDataset(tmp_path, "val", split, split_kind="subject", verbose=False)
+
+
 def test_parse_modalities_normalizes_order_and_rejects_bad_input():
     from model import parse_modalities
 

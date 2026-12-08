@@ -129,7 +129,15 @@ class BiosignalDataset(Dataset):
         elif suffix == ".json":
             with split_file.open("r", encoding="utf-8") as f:
                 data = json.load(f)
-            raw_items = data.get(self.split, data) if isinstance(data, dict) else data
+            if isinstance(data, dict):
+                if self.split not in data:
+                    raise ValueError(
+                        f"JSON split file {split_file} has no {self.split!r} key; "
+                        f"found keys {sorted(map(str, data))}."
+                    )
+                raw_items = data[self.split]
+            else:
+                raw_items = data
 
         elif suffix in {".txt", ".csv"}:
             raw_items = []
