@@ -287,20 +287,25 @@ def main(argv=None) -> None:
     y_true, y_prob = predict(model, test_loader, device)
     y_pred = (y_prob >= 0.5).astype(int)
 
+    # Compute once with fixed labels so the console output matches metrics.json even
+    # when the test split contains a single class.
+    test_accuracy = float(accuracy_score(y_true, y_pred))
+    matrix = confusion_matrix(y_true, y_pred, labels=[0, 1])
+
     (output_dir / "metrics.json").write_text(json.dumps({
         "config": vars(args),
         "modalities": list(modalities),
         "participant_disjoint_checked": check_subjects,
         "split_sizes": {"train": len(train_dataset), "val": len(val_dataset), "test": len(test_dataset)},
-        "test_accuracy": float(accuracy_score(y_true, y_pred)),
+        "test_accuracy": test_accuracy,
         "classification_report": classification_report(y_true, y_pred, labels=[0, 1], output_dict=True, zero_division=0),
-        "confusion_matrix": confusion_matrix(y_true, y_pred, labels=[0, 1]).tolist(),
+        "confusion_matrix": matrix.tolist(),
         "history": history,
     }, indent=2), encoding="utf-8")
 
-    print("\nTest Accuracy:", accuracy_score(y_true, y_pred))
-    print("\nConfusion Matrix\n", confusion_matrix(y_true, y_pred))
-    print("\nClassification Report\n", classification_report(y_true, y_pred, digits=4, zero_division=0))
+    print("\nTest Accuracy:", test_accuracy)
+    print("\nConfusion Matrix\n", matrix)
+    print("\nClassification Report\n", classification_report(y_true, y_pred, labels=[0, 1], digits=4, zero_division=0))
 
 
 if __name__ == "__main__":
