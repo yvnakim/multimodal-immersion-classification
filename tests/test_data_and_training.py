@@ -159,6 +159,13 @@ def test_json_split_without_requested_key_names_the_split(tmp_path):
         BiosignalDataset(tmp_path, "val", split, split_kind="subject", verbose=False)
 
 
+def test_missing_split_path_is_reported_directly(tmp_path):
+    fixture_data(tmp_path)
+    missing = tmp_path / "no_such_splits"
+    with pytest.raises(FileNotFoundError, match="split_path does not exist"):
+        BiosignalDataset(tmp_path, "train", missing, verbose=False)
+
+
 def test_parse_modalities_normalizes_order_and_rejects_bad_input():
     from model import parse_modalities
 

@@ -90,6 +90,8 @@ class BiosignalDataset(Dataset):
 
         if self.split_path.is_file():
             return self.split_path
+        if not self.split_path.is_dir():
+            raise FileNotFoundError(f"split_path does not exist: {self.split_path}")
 
         candidates = [
             f"{self.split}.txt",
