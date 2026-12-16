@@ -166,6 +166,12 @@ def test_missing_split_path_is_reported_directly(tmp_path):
         BiosignalDataset(tmp_path, "train", missing, verbose=False)
 
 
+def test_invalid_subject_pattern_names_the_option(tmp_path):
+    splits = fixture_data(tmp_path)
+    with pytest.raises(ValueError, match="subject_pattern is not a valid regular expression"):
+        BiosignalDataset(tmp_path, "train", splits, verbose=False, subject_pattern="(?P<subject>[^_")
+
+
 def test_parse_modalities_normalizes_order_and_rejects_bad_input():
     from model import parse_modalities
 

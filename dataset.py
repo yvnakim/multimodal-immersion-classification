@@ -56,7 +56,10 @@ class BiosignalDataset(Dataset):
         if split_kind not in {"file", "subject"}:
             raise ValueError("split_kind must be file or subject.")
         self.split_kind = split_kind
-        self.subject_pattern = re.compile(subject_pattern)
+        try:
+            self.subject_pattern = re.compile(subject_pattern)
+        except re.error as exc:
+            raise ValueError(f"subject_pattern is not a valid regular expression ({exc}): {subject_pattern!r}") from exc
         if "subject" not in self.subject_pattern.groupindex:
             raise ValueError("subject_pattern must contain a named subject group.")
         self.data_dir = Path(data_dir)
