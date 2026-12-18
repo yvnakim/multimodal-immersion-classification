@@ -196,10 +196,27 @@ def parse_args(argv=None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def validate_hyperparameters(args: argparse.Namespace) -> None:
+    """Reject non-positive sizes and learning rates, naming every invalid option."""
+    problems = [
+        f"{flag} must be a positive integer, got {getattr(args, name)}"
+        for flag, name in [
+            ("--epochs", "epochs"),
+            ("--batch-size", "batch_size"),
+            ("--test-batch-size", "test_batch_size"),
+            ("--patience", "patience"),
+        ]
+        if getattr(args, name) < 1
+    ]
+    if not math.isfinite(args.lr) or args.lr <= 0:
+        problems.append(f"--lr (learning rate) must be a positive finite number, got {args.lr}")
+    if problems:
+        raise ValueError("Invalid training options: " + "; ".join(problems) + ".")
+
+
 def main(argv=None) -> None:
     args = parse_args(argv)
-    if args.epochs < 1 or args.batch_size < 1 or args.test_batch_size < 1 or args.patience < 1 or not math.isfinite(args.lr) or args.lr <= 0:
-        raise ValueError("Epochs, batch sizes, patience, and learning rate must be positive.")
+    validate_hyperparameters(args)
     modalities = parse_modalities(args.modalities)
     set_seed(args.seed)
 

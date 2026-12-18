@@ -121,6 +121,19 @@ def test_non_finite_learning_rate_is_rejected_before_data_loading(tmp_path, rate
     assert not (tmp_path / "unused").exists()
 
 
+@pytest.mark.parametrize("option,flag", [
+    ("--epochs=0", "--epochs"),
+    ("--batch-size=0", "--batch-size"),
+    ("--test-batch-size=-1", "--test-batch-size"),
+    ("--patience=0", "--patience"),
+    ("--lr=0", "--lr"),
+])
+def test_invalid_training_option_is_named(tmp_path, option, flag):
+    with pytest.raises(ValueError, match=f"{flag} .*must be a positive"):
+        main([option, "--output-dir", str(tmp_path / "unused")])
+    assert not (tmp_path / "unused").exists()
+
+
 @pytest.mark.parametrize("kind,known,missing", [
     ("file", "S01_session.npy", "missing.npy"),
     ("file", "0/S01_session.npy", "0/missing.npy"),
