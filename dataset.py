@@ -158,11 +158,14 @@ class BiosignalDataset(Dataset):
             raise ValueError(f"Unsupported split file format: {split_file}")
 
         if not isinstance(raw_items, list):
-            raise ValueError("Split file must contain a list of file names or subject IDs.")
+            raise ValueError(
+                f"Split file {split_file} must contain a list of file names or subject IDs "
+                f"for split={self.split!r}; got {type(raw_items).__name__}."
+            )
         keys = {str(item).strip() for item in raw_items if str(item).strip()}
         keys -= {"file", "filename", "path", "subject", "subject_id"}
         if not keys:
-            raise ValueError("Split list is empty.")
+            raise ValueError(f"Split list for split={self.split!r} in {split_file} is empty.")
         return keys
 
     def subject_id(self, filename: str) -> str:

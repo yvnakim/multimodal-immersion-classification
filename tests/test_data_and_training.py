@@ -172,6 +172,18 @@ def test_json_split_without_requested_key_names_the_split(tmp_path):
         BiosignalDataset(tmp_path, "val", split, split_kind="subject", verbose=False)
 
 
+def test_empty_or_non_list_split_names_the_file(tmp_path):
+    fixture_data(tmp_path)
+    split = tmp_path / "splits.json"
+    split.write_text(json.dumps({"train": "S01"}))
+    with pytest.raises(ValueError, match=r"splits\.json must contain a list .*got str"):
+        BiosignalDataset(tmp_path, "train", split, split_kind="subject", verbose=False)
+    empty = tmp_path / "empty_train.txt"
+    empty.write_text("subject\n\n")
+    with pytest.raises(ValueError, match=r"split='train' in .*empty_train\.txt is empty"):
+        BiosignalDataset(tmp_path, "train", empty, split_kind="subject", verbose=False)
+
+
 def test_missing_split_path_is_reported_directly(tmp_path):
     fixture_data(tmp_path)
     missing = tmp_path / "no_such_splits"
