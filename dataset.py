@@ -133,7 +133,10 @@ class BiosignalDataset(Dataset):
 
         elif suffix == ".json":
             with split_file.open("r", encoding="utf-8") as f:
-                data = json.load(f)
+                try:
+                    data = json.load(f)
+                except json.JSONDecodeError as error:
+                    raise ValueError(f"Invalid JSON in split file {split_file}: {error}") from error
             if isinstance(data, dict):
                 if self.split not in data:
                     raise ValueError(

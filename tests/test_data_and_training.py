@@ -261,3 +261,11 @@ def test_subject_split_does_not_warn(tmp_path, recwarn):
     main(["--data-dir", str(tmp_path), "--split-dir", str(splits), "--split-kind", "subject",
           "--output-dir", str(tmp_path / "out"), "--epochs", "1", "--batch-size", "2"])
     assert not [w for w in recwarn if "participant" in str(w.message)]
+
+
+def test_invalid_json_split_names_the_file(tmp_path):
+    fixture_data(tmp_path)
+    split = tmp_path / "splits.json"
+    split.write_text('{"train": ["S01",')
+    with pytest.raises(ValueError, match=r"Invalid JSON in split file .*splits\.json"):
+        BiosignalDataset(tmp_path, "train", split, split_kind="subject", verbose=False)
