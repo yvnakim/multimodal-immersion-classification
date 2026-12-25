@@ -269,3 +269,17 @@ def test_invalid_json_split_names_the_file(tmp_path):
     split.write_text('{"train": ["S01",')
     with pytest.raises(ValueError, match=r"Invalid JSON in split file .*splits\.json"):
         BiosignalDataset(tmp_path, "train", split, split_kind="subject", verbose=False)
+
+
+def test_unreadable_npy_split_names_the_file(tmp_path):
+    fixture_data(tmp_path)
+    split = tmp_path / "train.npy"
+    np.save(split, np.array(["S01"]))
+    assert len(BiosignalDataset(tmp_path, "train", split, split_kind="subject", verbose=False)) == 6
+    pickled = tmp_path / "pickled_train.npy"
+    np.save(pickled, np.array(["S01", None], dtype=object), allow_pickle=True)
+    corrupt = tmp_path / "corrupt_train.npy"
+    corrupt.write_bytes(b"not a numpy file")
+    for bad in (pickled, corrupt):
+        with pytest.raises(ValueError, match=rf"Could not read split file .*{bad.stem}\.npy"):
+            BiosignalDataset(tmp_path, "train", bad, split_kind="subject", verbose=False)

@@ -127,7 +127,12 @@ class BiosignalDataset(Dataset):
         suffix = split_file.suffix.lower()
 
         if suffix == ".npy":
-            raw_items = np.load(split_file, allow_pickle=False).tolist()
+            try:
+                raw_items = np.load(split_file, allow_pickle=False).tolist()
+            except (ValueError, OSError) as error:
+                raise ValueError(
+                    f"Could not read split file {split_file} as a NumPy string array: {error}"
+                ) from error
             if not isinstance(raw_items, list):
                 raw_items = [raw_items]
 
